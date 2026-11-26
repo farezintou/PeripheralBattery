@@ -1,35 +1,26 @@
-# PeripheralBattery 1.0.0 — first public preview
+# PeripheralBattery 1.0.1 — modern context menu
 
-Transparent, compact battery indicator beside the Windows taskbar notification area.
-Two vector icons with percentages below them; no main window or permanent compatibility
-helper process. Select the mouse and headset in the context menu when several are connected.
+The taskbar context menu now uses a compact dark panel with rounded corners,
+live battery cards, vector icons and consistent spacing.
 
-This build combines 75 HaloBattery provider modules, HeadsetControl 4.3.0, native Windows
-Bluetooth data, standard HID battery fields, passive Xenta mouse reports and a special
-audio-gated Logitech G435 reader. Logitech HID++, Razer, Pulsar/VXE/ATK, Lamzu, WLmouse,
-SteelSeries, Corsair, HyperX, Sony, Jabra and other protocol families are covered.
-Coverage of a protocol or brand does **not** certify every device revision.
+- Mouse and headset charge cards at the top.
+- Clear device and settings groups, with secondary descriptions.
+- Modern switches for autorun and frequent G435 polling.
+- Matching device-selection menus with visible battery values and selection marks.
+- Taskbar positioning commands grouped into a submenu.
+- A distinct, restrained exit action.
 
-The connected `1D57:FA60` mouse's `0x10` report was verified to use 10-percent steps;
-the app scales these values and labels them with `≈`. Two consistent reports are required
-before accepting a change. Charging-only and stale values never become invented percentages.
-The G435 audio gate and a live USB battery read were verified: the headset returned
-3723 mV, displayed as approximately 39%. Other hardware families still need testing
-on their actual devices. See SUPPORT.md.
+The menu is painted only while open. It adds no animation timer, background process,
+browser engine or persistent settings window. Existing battery providers, polling
+intervals and user settings are retained.
 
-Download the Windows x64 ZIP, extract **all** files, and run `PeripheralBattery.exe`.
-No separate Python installation is needed. Autorun is optional and off for new users.
-Settings and local diagnostics are stored in `%LOCALAPPDATA%\PeripheralBattery`.
+Download the Windows x64 ZIP, extract every file and run PeripheralBattery.exe.
+Close the previous version before replacing its folder. The archive includes all
+runtime dependencies and license notices; no Python installation is needed.
 
-Most devices refresh once a minute. G435 quiet checks run every two seconds and actual
-reads start only after four seconds of stable silence. Its USB receiver can temporarily
-interrupt audio during a battery read; disable frequent G435 polling in the menu if needed.
+Compatibility is unchanged from 1.0.0: 75 allowlisted provider modules, HeadsetControl,
+Windows Bluetooth, standard HID fields and native Xenta/G435 readers. Model support
+still depends on the receiver and firmware; consult SUPPORT.md.
 
-SHA256SUMS.txt verifies the ZIP. The archive contains dependency licenses, the unmodified
-HeadsetControl binary and its exact corresponding source archive. Source is GPL-3.0-or-later;
-the vendored HaloBattery providers retain their MIT license. Release executables are unsigned.
-
-Validation: ten Python normalization/range tests, C# parser/selection/protocol checks,
-HeadsetControl's synthetic test-device JSON, a real USB mouse read, portable ZIP launch,
-live G435 USB read, and taskbar/menu visual checks on Windows 11 25H2. Other models are not
-hardware-certified. Core Audio interface enumeration has a live smoke check as well.
+Validation: build, existing Python and C# integration checks, and live visual inspection
+of the main menu and device-selection submenu on Windows 11. This remains a public preview.

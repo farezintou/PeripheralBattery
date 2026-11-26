@@ -26,11 +26,12 @@ static class Program {
    try{Application.Run(new BatteryBar());}finally{Stopping=true;Devices.StopBackends();lock(Devices.NativeIo){}}
   }
  }
- internal static void SaveStatus(){lock(Devices.Sync){File.WriteAllText(Path.Combine(DataRoot,"status.txt"),DateTime.Now+" · PeripheralBattery 1.0.0\r\n"+Devices.AllSummary()+"\r\nПроверок тишины: "+Devices.HeadsetChecks+"; чтений G435: "+Devices.HeadsetReads+"\r\nМодуль совместимости: "+Devices.BackendStatus+"\r\n\r\n"+Devices.Diagnostic,Encoding.UTF8);}}
+ internal static void SaveStatus(){lock(Devices.Sync){File.WriteAllText(Path.Combine(DataRoot,"status.txt"),DateTime.Now+" · PeripheralBattery "+Application.ProductVersion+"\r\n"+Devices.AllSummary()+"\r\nПроверок тишины: "+Devices.HeadsetChecks+"; чтений G435: "+Devices.HeadsetReads+"\r\nМодуль совместимости: "+Devices.BackendStatus+"\r\n\r\n"+Devices.Diagnostic,Encoding.UTF8);}}
 }
 sealed class BatteryBar:Form {
  readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer();
  readonly ToolTip tooltip=new ToolTip(); readonly ContextMenuStrip menu=new ContextMenuStrip();
+ readonly ModernMenuRenderer menuTheme=new ModernMenuRenderer();
  string layout="";
  void LayoutLog(string value){if(value==layout)return;layout=value;try{File.WriteAllText(Path.Combine(Program.DataRoot,"layout.txt"),value);}catch{}}
  Font textFont; Reading mouse,headset; int ticks=0,busy=0,backendBusy=0,offset=0; string stamp="";
@@ -42,35 +43,41 @@ sealed class BatteryBar:Form {
   BackColor=Color.Black;ForeColor=Color.FromArgb(235,237,242);ClientSize=new Size(76,42);
   textFont=new Font("Segoe UI",8f,FontStyle.Regular);Font=textFont;
   try{foreach(string line in File.ReadAllLines(Path.Combine(Program.DataRoot,"settings.txt"))){if(line.StartsWith("offset="))int.TryParse(line.Substring(7),out offset);if(line=="g435=false")Devices.AutoG435=false;if(line.StartsWith("mouse="))Devices.SelectedMouse=line.Substring(6);if(line.StartsWith("headset="))Devices.SelectedHeadset=line.Substring(8);}}catch{}
-  var refresh=menu.Items.Add("Обновить устройства");refresh.Click+=(s,e)=>{Scan(true);ScanUniversal();};
-  var chooseMouse=new ToolStripMenuItem("Мышь");var chooseHeadset=new ToolStripMenuItem("Наушники");menu.Items.Add(chooseMouse);menu.Items.Add(chooseHeadset);
-  menu.Opening+=(s,e)=>{FillDevices(chooseMouse,"mouse");FillDevices(chooseHeadset,"headset");};
-  var auto=new ToolStripMenuItem("G435: проверять каждые 2 секунды в тишине");auto.Checked=Devices.AutoG435;auto.CheckOnClick=true;auto.CheckedChanged+=(s,e)=>{Devices.AutoG435=auto.Checked;SaveOptions();};menu.Items.Add(auto);
-  var startup=new ToolStripMenuItem("Запускать при входе в Windows");
+  menu.ShowImageMargin=false;menu.ShowCheckMargin=false;menu.Items.Add(new ModernMenuHeader(menuTheme));menu.Items.Add(new ToolStripLabel("УСТРОЙСТВА"));
+  var chooseMouse=new ToolStripMenuItem("Мышь"){Tag=new MenuInfo("mouse","Выбор устройства")};var chooseHeadset=new ToolStripMenuItem("Наушники"){Tag=new MenuInfo("headset","Выбор устройства")};menu.Items.Add(chooseMouse);menu.Items.Add(chooseHeadset);
+  var refresh=new ToolStripMenuItem("Обновить устройства"){Tag=new MenuInfo("refresh")};menu.Items.Add(refresh);refresh.Click+=(s,e)=>{Scan(true);ScanUniversal();};
+  menu.Items.Add(new ToolStripSeparator());menu.Items.Add(new ToolStripLabel("НАСТРОЙКИ"));
+  var auto=new ToolStripMenuItem("Частая проверка G435"){Tag=new MenuInfo("pulse","Каждые 2 с · только в тишине",true)};auto.Checked=Devices.AutoG435;auto.CheckOnClick=true;auto.CheckedChanged+=(s,e)=>{Devices.AutoG435=auto.Checked;SaveOptions();};menu.Items.Add(auto);
+  var startup=new ToolStripMenuItem("Автозапуск"){Tag=new MenuInfo("startup","При входе в Windows",true)};
   using(var key=Registry.CurrentUser.OpenSubKey(RunKey))startup.Checked=key!=null&&key.GetValue("PeripheralBattery")!=null;
   startup.Click+=(s,e)=>{try{using(var key=Registry.CurrentUser.CreateSubKey(RunKey)){if(startup.Checked)key.DeleteValue("PeripheralBattery",false);else key.SetValue("PeripheralBattery","\""+Application.ExecutablePath+"\"");}startup.Checked=!startup.Checked;}catch(Exception ex){MessageBox.Show(ex.Message,"Автозапуск");}};menu.Items.Add(startup);
-  menu.Opening+=(s,e)=>{using(var key=Registry.CurrentUser.OpenSubKey(RunKey))startup.Checked=key!=null&&key.GetValue("PeripheralBattery")!=null;};
+  var position=new ToolStripMenuItem("Положение на панели"){Tag=new MenuInfo("position")};position.DropDownOpened+=SubMenuOpened;
+  var left=new ToolStripMenuItem("Сдвинуть влево"){Tag=new MenuInfo("left")};left.Click+=(s,e)=>{offset+=20;SaveOptions();PositionBar();};position.DropDownItems.Add(left);
+  var right=new ToolStripMenuItem("Сдвинуть вправо"){Tag=new MenuInfo("right")};right.Click+=(s,e)=>{offset=Math.Max(-10,offset-20);SaveOptions();PositionBar();};position.DropDownItems.Add(right);
+  var reset=new ToolStripMenuItem("Вернуть положение"){Tag=new MenuInfo("reset")};reset.Click+=(s,e)=>{offset=0;SaveOptions();PositionBar();};position.DropDownItems.Add(reset);menu.Items.Add(position);
   menu.Items.Add(new ToolStripSeparator());
-  menu.Items.Add("Сдвинуть влево",null,(s,e)=>{offset+=20;SaveOptions();PositionBar();});
-  menu.Items.Add("Сдвинуть вправо",null,(s,e)=>{offset=Math.Max(-10,offset-20);SaveOptions();PositionBar();});
-  menu.Items.Add("Вернуть положение",null,(s,e)=>{offset=0;SaveOptions();PositionBar();});
-  menu.Items.Add("Открыть диагностику",null,(s,e)=>{Program.SaveStatus();ProcessStartInfo start=new ProcessStartInfo("notepad.exe","\""+Path.Combine(Program.DataRoot,"status.txt")+"\"");start.UseShellExecute=true;System.Diagnostics.Process.Start(start);});
-  menu.Items.Add(new ToolStripSeparator());menu.Items.Add("Выход",null,(s,e)=>Close());ContextMenuStrip=menu;
+  var diagnostics=new ToolStripMenuItem("Открыть диагностику"){Tag=new MenuInfo("diagnostics")};diagnostics.Click+=(s,e)=>{Program.SaveStatus();ProcessStartInfo start=new ProcessStartInfo("notepad.exe","\""+Path.Combine(Program.DataRoot,"status.txt")+"\"");start.UseShellExecute=true;System.Diagnostics.Process.Start(start);};menu.Items.Add(diagnostics);
+  var exit=new ToolStripMenuItem("Завершить работу"){Tag=new MenuInfo("exit","",false,true)};exit.Click+=(s,e)=>Close();menu.Items.Add(exit);ContextMenuStrip=menu;
+  menu.Opening+=(s,e)=>{FillDevices(chooseMouse,"mouse");FillDevices(chooseHeadset,"headset");((MenuInfo)chooseMouse.Tag).Subtitle=Devices.Selected("mouse").Name;((MenuInfo)chooseHeadset.Tag).Subtitle=Devices.Selected("headset").Name;using(var key=Registry.CurrentUser.OpenSubKey(RunKey))startup.Checked=key!=null&&key.GetValue("PeripheralBattery")!=null;try{menuTheme.Scale=Math.Max(1,Native.GetDpiForWindow(Handle)/96f);}catch{}menuTheme.Configure(menu,true);};
+  menu.Opened+=(s,e)=>RoundMenu(menu);
   tooltip.InitialDelay=400;tooltip.AutoPopDelay=15000;
   timer.Interval=2000;timer.Tick+=(s,e)=>{PositionBar();UpdateReadings();bool discover=++ticks>=30;if(discover){ticks=0;ScanUniversal();}Scan(false,discover);};
   Shown+=(s,e)=>{PositionBar();Scan(false);ScanUniversal();timer.Start();};
   FormClosing+=(s,e)=>{Program.Stopping=true;timer.Stop();Devices.StopBackends();};
  }
- void FillDevices(ToolStripMenuItem item,string kind){item.DropDownItems.Clear();string chosen=kind=="mouse"?Devices.SelectedMouse:Devices.SelectedHeadset;var automatic=new ToolStripMenuItem("Автоматически"){Checked=chosen.Length==0};automatic.Click+=(s,e)=>{if(kind=="mouse")Devices.SelectedMouse="";else Devices.SelectedHeadset="";SaveOptions();UpdateReadings();};item.DropDownItems.Add(automatic);
-  foreach(var row in Devices.AllReadings()){if(row.Kind!=kind)continue;string id=row.Key;var option=new ToolStripMenuItem(row.Name+" · "+(row.Level<0?"—":(row.Approximate?"≈":"")+row.Level+"%")){Checked=id==chosen};option.Click+=(s,e)=>{if(kind=="mouse")Devices.SelectedMouse=id;else Devices.SelectedHeadset=id;SaveOptions();UpdateReadings();};item.DropDownItems.Add(option);}
+ void RoundMenu(ToolStripDropDown dropdown){using(var shape=ModernMenuRenderer.Round(new RectangleF(0,0,dropdown.Width,dropdown.Height),menuTheme.P(11))){var old=dropdown.Region;dropdown.Region=new Region(shape);if(old!=null)old.Dispose();}}
+ void FillDevices(ToolStripMenuItem item,string kind){while(item.DropDownItems.Count>0){var old=item.DropDownItems[0];item.DropDownItems.RemoveAt(0);old.Dispose();}string chosen=kind=="mouse"?Devices.SelectedMouse:Devices.SelectedHeadset;var automatic=new ToolStripMenuItem("Автоматический выбор"){Checked=chosen.Length==0,Tag=new MenuInfo("auto","Первое доступное устройство")};automatic.Click+=(s,e)=>{if(kind=="mouse")Devices.SelectedMouse="";else Devices.SelectedHeadset="";SaveOptions();UpdateReadings();};item.DropDownItems.Add(automatic);
+  foreach(var row in Devices.AllReadings()){if(row.Kind!=kind)continue;string id=row.Key;var option=new ToolStripMenuItem(row.Name){Checked=id==chosen,Tag=new MenuInfo(kind,row.Level<0?"Нет свежих данных":row.Charging?"Заряжается":"Подключено",false,false,row.Level<0?"—":(row.Approximate?"≈":"")+row.Level+"%")};option.Click+=(s,e)=>{if(kind=="mouse")Devices.SelectedMouse=id;else Devices.SelectedHeadset=id;SaveOptions();UpdateReadings();};item.DropDownItems.Add(option);}
+  item.DropDownOpened-=SubMenuOpened;item.DropDownOpened+=SubMenuOpened;
  }
+ void SubMenuOpened(object sender,EventArgs e){var item=sender as ToolStripMenuItem;if(item!=null)RoundMenu(item.DropDown);}
  void SaveOptions(){try{File.WriteAllLines(Path.Combine(Program.DataRoot,"settings.txt"),new[]{"offset="+offset,"g435="+Devices.AutoG435.ToString().ToLowerInvariant(),"mouse="+Devices.SelectedMouse,"headset="+Devices.SelectedHeadset});}catch{}}
  void ScanUniversal(){if(Program.Stopping||Interlocked.CompareExchange(ref backendBusy,1,0)!=0)return;ThreadPool.QueueUserWorkItem(o=>{try{Devices.PollUniversal();Program.SaveStatus();}catch{}finally{Interlocked.Exchange(ref backendBusy,0);}});}
  void Scan(bool force,bool discovery=true){if(Interlocked.CompareExchange(ref busy,1,0)!=0)return;ThreadPool.QueueUserWorkItem(o=>{try{Devices.Scan(force,discovery);if(discovery||force)Program.SaveStatus();}catch{}finally{Interlocked.Exchange(ref busy,0);}});}
  void UpdateReadings(){mouse=Devices.Selected("mouse");headset=Devices.Selected("headset");
   string next=mouse.Key+":"+mouse.Level+":"+mouse.Charging+":"+headset.Key+":"+headset.Level+":"+mouse.Detail+":"+headset.Detail+Devices.AllSummary();
   if(next==stamp)return;stamp=next;
-  tooltip.SetToolTip(this,Describe(mouse)+"\r\n\r\n"+Describe(headset)+"\r\n\r\n"+Devices.AllSummary()+"\r\n\r\nПКМ — выбор устройств · «—» — свежих данных нет · ≈ — оценка");RenderOverlay();
+  tooltip.SetToolTip(this,Describe(mouse)+"\r\n\r\n"+Describe(headset)+"\r\n\r\n"+Devices.AllSummary()+"\r\n\r\nПКМ — выбор устройств · «—» — свежих данных нет · ≈ — оценка");RenderOverlay();if(menu.Visible)menu.Invalidate(true);
  }
  string Describe(Reading r){return r.Name+": "+(r.Level<0?"нет данных":r.Level+"%")+"\r\n"+r.Detail+(r.Time==DateTime.MinValue?"":"\r\nОбновлено: "+r.Time.ToLocalTime().ToString("HH:mm"));}
  void PositionBar(){
@@ -134,5 +141,5 @@ sealed class BatteryBar:Form {
   if(r.Charging)using(var brush=new SolidBrush(accent))g.FillEllipse(brush,26,5,3,3);
   g.TranslateTransform(-x,0);
  }
- protected override void Dispose(bool disposing){if(disposing){timer.Dispose();tooltip.Dispose();menu.Dispose();textFont.Dispose();}base.Dispose(disposing);}
+ protected override void Dispose(bool disposing){if(disposing){timer.Dispose();tooltip.Dispose();menu.Dispose();menuTheme.Dispose();textFont.Dispose();}base.Dispose(disposing);}
 }

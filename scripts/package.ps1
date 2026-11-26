@@ -1,6 +1,8 @@
 param([string]$OutputDirectory=(Join-Path $PSScriptRoot '..\dist'))
 $ErrorActionPreference='Stop'
 $repoRoot=Split-Path $PSScriptRoot -Parent
+$version=(Get-Content -LiteralPath (Join-Path $repoRoot 'VERSION') -Raw).Trim()
+if($version -notmatch '^\d+\.\d+\.\d+$'){throw 'Invalid release version'}
 $cache=Join-Path $repoRoot 'build\cache'
 New-Item -ItemType Directory -Force $cache,$OutputDirectory | Out-Null
 $lock=Get-Content (Join-Path $repoRoot 'dependencies.lock.json') -Raw | ConvertFrom-Json
@@ -31,13 +33,13 @@ Get-ChildItem -LiteralPath $OutputDirectory -Recurse -Directory -Filter '__pycac
 Copy-Item -LiteralPath (Join-Path $cache 'headsetcontrol.exe') -Destination (Join-Path $OutputDirectory 'third_party\headsetcontrol.exe') -Force
 Copy-Item -LiteralPath (Join-Path $cache 'headsetcontrol-source.tar.gz') -Destination (Join-Path $OutputDirectory 'third_party\source\headsetcontrol-4.3.0.tar.gz') -Force
 Copy-Item -Path (Join-Path $repoRoot 'third_party\*') -Destination (Join-Path $OutputDirectory 'third_party') -Force
-foreach($file in @('LICENSE','README.md','SUPPORT.md','THIRD_PARTY.md','dependencies.lock.json')){Copy-Item -LiteralPath (Join-Path $repoRoot $file) -Destination $OutputDirectory -Force}
+foreach($file in @('LICENSE','README.md','SUPPORT.md','THIRD_PARTY.md','dependencies.lock.json','VERSION')){Copy-Item -LiteralPath (Join-Path $repoRoot $file) -Destination $OutputDirectory -Force}
 $outputRoot=(Resolve-Path -LiteralPath $OutputDirectory).Path
 $sums=Get-ChildItem -LiteralPath $outputRoot -Recurse -File | Where-Object Name -NE 'SHA256SUMS.txt' | Sort-Object FullName | ForEach-Object { (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()+'  '+$_.FullName.Substring($outputRoot.Length+1).Replace('\','/') }
 $sums | Set-Content -LiteralPath (Join-Path $outputRoot 'SHA256SUMS.txt') -Encoding ASCII
 $releaseDirectory=Join-Path $repoRoot 'releases'
 New-Item -ItemType Directory -Force $releaseDirectory | Out-Null
-$archivePath=Join-Path $releaseDirectory 'PeripheralBattery-1.0.0-windows-x64.zip'
+$archivePath=Join-Path $releaseDirectory ('PeripheralBattery-'+$version+'-windows-x64.zip')
 Compress-Archive -Path (Join-Path $outputRoot '*') -DestinationPath $archivePath -Force
 Get-FileHash -LiteralPath $archivePath -Algorithm SHA256 | ForEach-Object { $_.Hash.ToLowerInvariant()+'  '+(Split-Path $_.Path -Leaf) } | Set-Content (Join-Path $releaseDirectory 'SHA256SUMS.txt') -Encoding ASCII
 Write-Output $archivePath

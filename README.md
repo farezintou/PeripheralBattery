@@ -6,7 +6,7 @@ and no telemetry. The indicator is 76 × 42 pixels at 100% display scaling.
 
 ## Download and run / Скачать и запустить
 
-Download **PeripheralBattery-1.0.0-windows-x64.zip** from this repository's Releases,
+Download **PeripheralBattery-1.0.1-windows-x64.zip** from this repository's Releases,
 extract the **entire archive** to a permanent folder, then run `PeripheralBattery.exe`.
 Do not run it from inside the ZIP or copy only the EXE. Python and HeadsetControl are included;
 friends do not need to install Python, vendor software, or an extra runtime.
@@ -14,6 +14,10 @@ friends do not need to install Python, vendor software, or an extra runtime.
 Windows 10/11 x64 with the system .NET Framework 4.x is required. The taskbar overlay has
 been checked on Windows 11 25H2. Other taskbar layouts and Windows 10 are not hardware-tested.
 The release is unsigned: verify the SHA256 checksum and source before choosing to run it.
+
+The context menu uses a dark rounded panel with live device cards, vector icons,
+grouped settings and switches. Device selection and taskbar positioning use matching
+submenus. This is drawn only while a menu is open, without animation or extra processes.
 
 **По-русски:** распакуйте весь ZIP в постоянную папку и запустите `PeripheralBattery.exe`.
 Правая кнопка на иконке открывает меню. В пунктах «Мышь» и «Наушники» можно выбрать
