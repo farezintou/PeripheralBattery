@@ -1,0 +1,11 @@
+/dist/
+/build/
+/releases/
+__pycache__/
+*.pyc
+*.pdb
+settings.txt
+status.txt
+layout.txt
+performance.json
+*.dmp

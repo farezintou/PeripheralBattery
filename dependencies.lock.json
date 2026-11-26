@@ -1,0 +1,9 @@
+{
+  "artifacts": [
+    {"name":"python-embed.zip","url":"https://www.python.org/ftp/python/3.13.12/python-3.13.12-embed-amd64.zip","sha256":"76f238f606250c87c6beac75dccd35ee99070a13490555936abb6cb64ecce3d0"},
+    {"name":"hidapi.zip","url":"https://files.pythonhosted.org/packages/d9/00/7dd3f866a748b0c9eb4adedaa025ec8c533ed1946e9e918661c948a5c0f4/hidapi-0.15.0-cp313-cp313-win_amd64.whl","sha256":"04e0c1ed6d742bc6e1d00599394bec6b2afb8ee2fc5a0a183d3c4c2d4e315c34"},
+    {"name":"pyserial.zip","url":"https://files.pythonhosted.org/packages/07/bc/587a445451b253b285629263eb51c2d8e9bcea4fc97826266d186f96f558/pyserial-3.5-py2.py3-none-any.whl","sha256":"c4451db6ba391ca6ca299fb3ec7bae67a5c55dde170964c7a14ceefec02f2cf0"},
+    {"name":"headsetcontrol.exe","url":"https://github.com/Sapd/HeadsetControl/releases/download/4.3.0/headsetcontrol-windows-x86_64.exe","sha256":"e371da043710ddb8fc70af77f2ccad1cd03f8c6f49ba423e08764ad7a94a3c40"},
+    {"name":"headsetcontrol-source.tar.gz","url":"https://github.com/Sapd/HeadsetControl/releases/download/4.3.0/headsetcontrol-4.3.0.tar.gz","sha256":"918dcacf8aef347744b36b2d259d76880fa64b3869f0f8ef26b6576b873d28a7"}
+  ]
+}
