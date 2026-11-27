@@ -19,6 +19,11 @@ static class Program {
   Preview=Array.IndexOf(args,"--preview")>=0;
   Directory.CreateDirectory(DataRoot);
   if(Array.IndexOf(args,"--probe")>=0){Devices.Scan(false);Devices.PollUniversal();Thread.Sleep(7000);Devices.Scan(false);SaveStatus();return;}
+  if(!Preview&&Array.IndexOf(args,"--independent")<0){
+   try{StandaloneLauncher.Start();string oldError=Path.Combine(DataRoot,"launch-error.txt");if(File.Exists(oldError))File.Delete(oldError);}
+   catch(Exception ex){File.WriteAllText(Path.Combine(DataRoot,"launch-error.txt"),ex.ToString());MessageBox.Show("Не удалось запустить индикатор независимо от терминала. Подробности: "+Path.Combine(DataRoot,"launch-error.txt"),"PeripheralBattery",MessageBoxButtons.OK,MessageBoxIcon.Error);Environment.ExitCode=1;}
+   return;
+  }
   bool created;using(var mutex=new Mutex(true,"Local\\PeripheralBattery.Alx.v1",out created)){
    if(!created)return;
    try{Native.SetProcessDpiAwarenessContext(new IntPtr(-4));}catch{}

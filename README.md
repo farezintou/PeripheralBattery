@@ -6,7 +6,7 @@ and no telemetry. The indicator is 76 × 42 pixels at 100% display scaling.
 
 ## Download and run / Скачать и запустить
 
-Download **PeripheralBattery-1.0.2-windows-x64.zip** from this repository's Releases,
+Download **PeripheralBattery-1.0.3-windows-x64.zip** from this repository's Releases,
 extract the **entire archive** to a permanent folder, then run `PeripheralBattery.exe`.
 Do not run it from inside the ZIP or copy only the EXE. Python and HeadsetControl are included;
 friends do not need to install Python, vendor software, or an extra runtime.
@@ -14,6 +14,16 @@ friends do not need to install Python, vendor software, or an extra runtime.
 Windows 10/11 x64 with the system .NET Framework 4.x is required. The taskbar overlay has
 been checked on Windows 11 25H2. Other taskbar layouts and Windows 10 are not hardware-tested.
 The release is unsigned: verify the SHA256 checksum and source before choosing to run it.
+
+Normal launch hands the GUI to an on-demand Windows Task Scheduler task for the current
+interactive user, then the initial launcher exits. This keeps the GUI outside a terminal
+or Codex process tree. The task uses normal user privileges, stores no password, has no
+schedule or logon trigger and imposes no runtime limit. Closing Codex is not an exit command
+for the indicator. The existing optional HKCU autorun setting remains the only logon trigger.
+The per-user task name is `PeripheralBattery.<hashed-user-id>`. After disabling autorun and
+exiting the indicator, this on-demand task may be removed from Windows Task Scheduler when
+uninstalling. Removing it does not remove app files. The `--independent` argument is reserved
+for the task's action; `--preview` is a direct development-only launch.
 
 The context menu uses a dark rounded panel with live device cards, vector icons,
 grouped settings and switches. Device selection and taskbar positioning use matching

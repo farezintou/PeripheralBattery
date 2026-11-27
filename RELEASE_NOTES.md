@@ -1,21 +1,26 @@
-# PeripheralBattery 1.0.2 — taskbar visibility fix
+# PeripheralBattery 1.0.3 — independent Windows launch
 
-Fixed the battery indicator disappearing underneath the Windows taskbar when the
-user clicks or activates the taskbar.
+Normal startup now hands the indicator to an on-demand Windows Task Scheduler task
+for the current interactive user, then the initial launcher exits. The indicator is
+therefore launched outside the Codex or terminal process tree.
 
-Explorer can raise its taskbar above another topmost window without changing that
-window's coordinates. The overlay now restores its stacking position on foreground
-and taskbar reorder notifications, and its existing two-second timer also repairs
-stacking when the position has not changed. The repair does not activate the overlay,
-move keyboard focus, or cover its open context menu.
+- Runs with the current user's normal privileges, with no saved password.
+- No task schedule or logon trigger: the task runs only when the app is launched.
+- Existing optional HKCU autorun continues to control startup at Windows sign-in.
+- No execution time limit and no stop-on-battery condition.
+- Repeated launches keep one running instance.
+- No extra persistent launcher, service, console window or supervisor process.
 
-Fullscreen and auto-hide behavior is retained. No additional polling timer or helper
-process was added. Shell event hooks are released when the app exits.
+The on-demand task is named PeripheralBattery.<hashed-user-id>. Moving the portable
+folder and launching it again updates the task's executable path. When uninstalling,
+disable autorun, exit the indicator, and remove its on-demand task in Windows Task
+Scheduler if desired. See README.md for details.
 
-Validation: the issue was confirmed by inspecting native window order before the fix.
-After the fix, repeated 50 ms observations while Shell_TrayWnd was the foreground
-window confirmed the indicator stayed visible above the taskbar. Existing Python and
-C# integration checks passed, and the indicator was inspected after taskbar activation.
+Validation: the launch process exited with code 0 while the GUI continued under the
+Windows service host (svchost), with --independent as its argument. Repeated startup
+retained the same single GUI process. The task runs at Limited privileges with an
+unlimited runtime, and the native overlay remained visible above the taskbar.
+Existing Python and C# integration checks also passed.
 
-Extract the entire Windows x64 ZIP and run PeripheralBattery.exe. Close an older
-version before updating its folder. User settings and device support are retained.
+Extract all files in the Windows x64 ZIP and run PeripheralBattery.exe. Close the old
+version before replacing its files. Compatibility and battery polling are unchanged.
