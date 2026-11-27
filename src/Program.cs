@@ -37,7 +37,6 @@ sealed class BatteryBar:Form {
  readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer();
  readonly ToolTip tooltip=new ToolTip(); readonly ContextMenuStrip menu=new ContextMenuStrip();
  readonly ModernMenuRenderer menuTheme=new ModernMenuRenderer();
- HeadsetPopup popup;int lastPopupClosed;
  string layout="";
  void LayoutLog(string value){if(value==layout)return;layout=value;try{File.WriteAllText(Path.Combine(Program.DataRoot,"layout.txt"),value);}catch{}}
  Font textFont; Reading mouse,headset; int ticks=0,busy=0,backendBusy=0,offset=0; string stamp="";
@@ -68,17 +67,10 @@ sealed class BatteryBar:Form {
   menu.Opening+=(s,e)=>{FillDevices(chooseMouse,"mouse");FillDevices(chooseHeadset,"headset");((MenuInfo)chooseMouse.Tag).Subtitle=Devices.Selected("mouse").Name;((MenuInfo)chooseHeadset.Tag).Subtitle=Devices.Selected("headset").Name;using(var key=Registry.CurrentUser.OpenSubKey(RunKey))startup.Checked=key!=null&&key.GetValue("PeripheralBattery")!=null;try{menuTheme.Scale=Math.Max(1,Native.GetDpiForWindow(Handle)/96f);}catch{}menuTheme.Configure(menu,true);};
   menu.Opened+=(s,e)=>RoundMenu(menu);
   tooltip.InitialDelay=400;tooltip.AutoPopDelay=15000;
-  MouseUp+=(s,e)=>{if(e.Button==MouseButtons.Left)TogglePopup();};
+  MouseUp+=(s,e)=>{if(e.Button==MouseButtons.Left){if(menu.Visible)menu.Close();else menu.Show(this,new Point(Width/2,0),ToolStripDropDownDirection.AboveLeft);}};
   timer.Interval=2000;timer.Tick+=(s,e)=>{PositionBar();UpdateReadings();bool discover=++ticks>=30;if(discover){ticks=0;ScanUniversal();}Scan(false,discover);};
   Shown+=(s,e)=>{InstallShellHooks();PositionBar();Scan(false);ScanUniversal();timer.Start();};
-  FormClosing+=(s,e)=>{Program.Stopping=true;if(popup!=null)popup.Close();timer.Stop();Devices.StopBackends();};
- }
- void TogglePopup(){
-  if(popup!=null&&!popup.IsDisposed){popup.Close();return;}
-  if(lastPopupClosed!=0&&unchecked((uint)(Environment.TickCount-lastPopupClosed))<200)return;
-  menu.Close();float dpi=1;try{dpi=Math.Max(1,Native.GetDpiForWindow(Handle)/96f);}catch{}
-  popup=new HeadsetPopup(Bounds,dpi,()=>Devices.Selected("headset"),()=>Devices.Selected("mouse"),()=>menu.Show(this,new Point(Width/2,0),ToolStripDropDownDirection.AboveLeft));
-  popup.FormClosed+=(s,e)=>{popup=null;lastPopupClosed=Environment.TickCount;};if(Program.Preview)popup.Show();else popup.Show(this);
+  FormClosing+=(s,e)=>{Program.Stopping=true;timer.Stop();Devices.StopBackends();};
  }
  void InstallShellHooks(){
   shellCallback=(hook,type,hwnd,objectId,childId,thread,time)=>{
