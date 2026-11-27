@@ -6,7 +6,7 @@ and no telemetry. The indicator is 76 × 42 pixels at 100% display scaling.
 
 ## Download and run / Скачать и запустить
 
-Download **PeripheralBattery-1.0.3-windows-x64.zip** from this repository's Releases,
+Download **PeripheralBattery-1.0.4-windows-x64.zip** from this repository's Releases,
 extract the **entire archive** to a permanent folder, then run `PeripheralBattery.exe`.
 Do not run it from inside the ZIP or copy only the EXE. Python and HeadsetControl are included;
 friends do not need to install Python, vendor software, or an extra runtime.
@@ -25,9 +25,22 @@ exiting the indicator, this on-demand task may be removed from Windows Task Sche
 uninstalling. Removing it does not remove app files. The `--independent` argument is reserved
 for the task's action; `--preview` is a direct development-only launch.
 
-The context menu uses a dark rounded panel with live device cards, vector icons,
+Left-click the taskbar indicator to open a compact black-and-gray headset flyout.
+It shows a stylized vector headphone illustration, the real selected headset's charge,
+a battery bar and a small mouse card. It fades/slides in and the illustration gently
+floats while the panel is visible. Click outside, press Escape, click the close button
+or click the indicator again to dismiss it. Its settings button opens the context menu.
+The drawing is generic headphone artwork, not an exact model-specific product image.
+Unknown/stale charge remains unknown, rather than showing a demonstration value.
+
+Right-click opens the context menu, which uses a dark rounded panel with live device cards, vector icons,
 grouped settings and switches. Device selection and taskbar positioning use matching
-submenus. This is drawn only while a menu is open, without animation or extra processes.
+submenus. The context menu has no animation or extra processes. The headset flyout's
+animation timer and cached bitmap/fonts are stopped and disposed on close; it adds no
+hidden animation loop. When Windows menu animations are disabled, the flyout disables
+its motion effects and only refreshes its displayed data once per second. Battery
+hardware polling stays unchanged. Development --preview mode also exposes the flyout
+in window inventories for visual QA; normal use gives it no taskbar button.
 
 **По-русски:** распакуйте весь ZIP в постоянную папку и запустите `PeripheralBattery.exe`.
 Правая кнопка на иконке открывает меню. В пунктах «Мышь» и «Наушники» можно выбрать
