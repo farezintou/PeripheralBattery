@@ -20,6 +20,9 @@ static class Native {
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] internal static extern IntPtr FindWindowEx(IntPtr p,IntPtr a,string c,string t);
  [DllImport("user32.dll")] internal static extern bool GetWindowRect(IntPtr h,out Rect r);
  [DllImport("user32.dll")] internal static extern IntPtr GetForegroundWindow();
+ internal delegate void WinEventCallback(IntPtr hook,uint type,IntPtr hwnd,int objectId,int childId,uint threadId,uint time);
+ [DllImport("user32.dll")] internal static extern IntPtr SetWinEventHook(uint min,uint max,IntPtr module,WinEventCallback callback,uint process,uint thread,uint flags);
+ [DllImport("user32.dll")] internal static extern bool UnhookWinEvent(IntPtr hook);
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] internal static extern int GetClassName(IntPtr h,StringBuilder text,int n);
  [DllImport("user32.dll")] internal static extern uint GetDpiForWindow(IntPtr h);
  [DllImport("user32.dll")] internal static extern bool IsWindowVisible(IntPtr h);

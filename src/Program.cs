@@ -35,6 +35,7 @@ sealed class BatteryBar:Form {
  string layout="";
  void LayoutLog(string value){if(value==layout)return;layout=value;try{File.WriteAllText(Path.Combine(Program.DataRoot,"layout.txt"),value);}catch{}}
  Font textFont; Reading mouse,headset; int ticks=0,busy=0,backendBusy=0,offset=0; string stamp="";
+ Native.WinEventCallback shellCallback;IntPtr foregroundHook,reorderHook;int shellUpdateQueued;
  const string RunKey="Software\\Microsoft\\Windows\\CurrentVersion\\Run";
  protected override bool ShowWithoutActivation{get{return true;}}
  protected override CreateParams CreateParams{get{var c=base.CreateParams;c.ExStyle|=(Program.Preview?0x08000000:0x08000080)|0x00080000;return c;}}
@@ -62,8 +63,19 @@ sealed class BatteryBar:Form {
   menu.Opened+=(s,e)=>RoundMenu(menu);
   tooltip.InitialDelay=400;tooltip.AutoPopDelay=15000;
   timer.Interval=2000;timer.Tick+=(s,e)=>{PositionBar();UpdateReadings();bool discover=++ticks>=30;if(discover){ticks=0;ScanUniversal();}Scan(false,discover);};
-  Shown+=(s,e)=>{PositionBar();Scan(false);ScanUniversal();timer.Start();};
+  Shown+=(s,e)=>{InstallShellHooks();PositionBar();Scan(false);ScanUniversal();timer.Start();};
   FormClosing+=(s,e)=>{Program.Stopping=true;timer.Stop();Devices.StopBackends();};
+ }
+ void InstallShellHooks(){
+  shellCallback=(hook,type,hwnd,objectId,childId,thread,time)=>{
+   if(Program.Stopping||IsDisposed||!IsHandleCreated)return;
+   if(type==0x8004&&hwnd!=Native.FindWindow("Shell_TrayWnd",null))return;
+   if(Interlocked.Exchange(ref shellUpdateQueued,1)!=0)return;
+   try{BeginInvoke((Action)(()=>{Interlocked.Exchange(ref shellUpdateQueued,0);if(!IsDisposed&&!Program.Stopping)PositionBar();}));}catch(InvalidOperationException){Interlocked.Exchange(ref shellUpdateQueued,0);}
+  };
+  // Out-of-context shell notifications; skip our own menus and layered window.
+  foregroundHook=Native.SetWinEventHook(3,3,IntPtr.Zero,shellCallback,0,0,2);
+  reorderHook=Native.SetWinEventHook(0x8004,0x8004,IntPtr.Zero,shellCallback,0,0,2);
  }
  void RoundMenu(ToolStripDropDown dropdown){using(var shape=ModernMenuRenderer.Round(new RectangleF(0,0,dropdown.Width,dropdown.Height),menuTheme.P(11))){var old=dropdown.Region;dropdown.Region=new Region(shape);if(old!=null)old.Dispose();}}
  void FillDevices(ToolStripMenuItem item,string kind){while(item.DropDownItems.Count>0){var old=item.DropDownItems[0];item.DropDownItems.RemoveAt(0);old.Dispose();}string chosen=kind=="mouse"?Devices.SelectedMouse:Devices.SelectedHeadset;var automatic=new ToolStripMenuItem("Автоматический выбор"){Checked=chosen.Length==0,Tag=new MenuInfo("auto","Первое доступное устройство")};automatic.Click+=(s,e)=>{if(kind=="mouse")Devices.SelectedMouse="";else Devices.SelectedHeadset="";SaveOptions();UpdateReadings();};item.DropDownItems.Add(automatic);
@@ -94,7 +106,14 @@ sealed class BatteryBar:Form {
   // Hide if no usable horizontal taskbar area is available.
   if(task.B-task.T>150||x<screen.Bounds.Left){if(Visible)Hide();return;}
   bool changed=Bounds!=new Rectangle(x,y,w,h)||!Visible;
-  if(!Visible)Show();if(changed){Native.SetWindowPos(Handle,new IntPtr(-1),x,y,w,h,0x10|0x40);RenderOverlay();}LayoutLog("Visible "+x+","+y+","+w+","+h+" tray="+tray.L+","+tray.T+","+tray.R+","+tray.B);
+  if(!Visible)Show();
+  if(changed){Native.SetWindowPos(Handle,new IntPtr(-1),x,y,w,h,0x10|0x40);RenderOverlay();}
+  else if(!menu.Visible){
+   // Explorer raises the taskbar on activation even when our coordinates and
+   // WS_EX_TOPMOST have not changed. Repair Z-order without moving or focusing.
+   Native.SetWindowPos(Handle,new IntPtr(-1),0,0,0,0,0x1|0x2|0x10);
+  }
+  LayoutLog("Visible "+x+","+y+","+w+","+h+" tray="+tray.L+","+tray.T+","+tray.R+","+tray.B);
  }
  float GetScale(){using(var g=CreateGraphics())return g.DpiX/96f;}
  protected override void OnPaint(PaintEventArgs e){}
@@ -141,5 +160,5 @@ sealed class BatteryBar:Form {
   if(r.Charging)using(var brush=new SolidBrush(accent))g.FillEllipse(brush,26,5,3,3);
   g.TranslateTransform(-x,0);
  }
- protected override void Dispose(bool disposing){if(disposing){timer.Dispose();tooltip.Dispose();menu.Dispose();menuTheme.Dispose();textFont.Dispose();}base.Dispose(disposing);}
+ protected override void Dispose(bool disposing){if(disposing){if(foregroundHook!=IntPtr.Zero)Native.UnhookWinEvent(foregroundHook);if(reorderHook!=IntPtr.Zero)Native.UnhookWinEvent(reorderHook);timer.Dispose();tooltip.Dispose();menu.Dispose();menuTheme.Dispose();textFont.Dispose();}base.Dispose(disposing);}
 }
