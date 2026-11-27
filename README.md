@@ -6,7 +6,7 @@ and no telemetry. The indicator is 76 × 42 pixels at 100% display scaling.
 
 ## Download and run / Скачать и запустить
 
-Download **PeripheralBattery-1.0.5-windows-x64.zip** from this repository's Releases,
+Download **PeripheralBattery-1.0.6-windows-x64.zip** from this repository's Releases,
 extract the **entire archive** to a permanent folder, then run `PeripheralBattery.exe`.
 Do not run it from inside the ZIP or copy only the EXE. Python and HeadsetControl are included;
 friends do not need to install Python, vendor software, or an extra runtime.
@@ -23,14 +23,21 @@ for the indicator. The existing optional HKCU autorun setting remains the only l
 The per-user task name is `PeripheralBattery.<hashed-user-id>`. After disabling autorun and
 exiting the indicator, this on-demand task may be removed from Windows Task Scheduler when
 uninstalling. Removing it does not remove app files. The `--independent` argument is reserved
-for the task's action; `--preview` is a direct development-only launch.
+for the task's action; `--preview` is a direct development-only launch. Preview initially
+exposes a top-level window for UI inspection, then embeds it on the first indicator click.
 
 Left-click or right-click the taskbar indicator to open the same compact dark panel.
 It contains both mouse and headset battery cards, vector icons, device selection,
 grouped settings and switches. Device selection and taskbar positioning use matching
-submenus. Click outside or press Escape to dismiss it. There is no separate headset
+submenus. Click outside, press Escape, click the header's X or click the indicator again
+to dismiss it. There is no separate headset
 window or custom animation loop. Battery hardware polling stays unchanged.
 Unknown/stale charge remains unknown, rather than showing a demonstration value.
+
+The indicator is a layered child of the Windows taskbar, so it follows the shell's
+window band when the taskbar or Start menu is activated. It does not inject code into
+Explorer or run a fast Z-order polling loop. After manually restarting Explorer, relaunch
+the indicator if Windows has destroyed its taskbar child window.
 
 **По-русски:** распакуйте весь ZIP в постоянную папку и запустите `PeripheralBattery.exe`.
 Левая и правая кнопки на иконке открывают одну панель. В пунктах «Мышь» и «Наушники» можно выбрать

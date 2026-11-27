@@ -71,9 +71,16 @@ sealed class ModernMenuRenderer:ToolStripProfessionalRenderer,IDisposable {
 
 sealed class ModernMenuHeader:ToolStripItem {
  readonly ModernMenuRenderer theme;
- internal ModernMenuHeader(ModernMenuRenderer renderer){theme=renderer;AutoSize=false;Enabled=false;AccessibleName="Peripheral Battery — заряд устройств";}
+ bool closeHovered;
+ Rectangle CloseBounds{get{return new Rectangle(Width-theme.P(35),theme.P(2),theme.P(27),theme.P(27));}}
+ internal ModernMenuHeader(ModernMenuRenderer renderer){theme=renderer;AutoSize=false;AccessibleName="Заряд устройств. Крестик справа закрывает панель";}
+ protected override void OnMouseMove(MouseEventArgs e){base.OnMouseMove(e);bool hovered=CloseBounds.Contains(e.Location);if(hovered!=closeHovered){closeHovered=hovered;Invalidate();}}
+ protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);closeHovered=false;Invalidate();}
+ protected override void OnMouseUp(MouseEventArgs e){base.OnMouseUp(e);if(e.Button==MouseButtons.Left&&CloseBounds.Contains(e.Location)){var parent=GetCurrentParent() as ToolStripDropDown;if(parent!=null)parent.Close();}}
  protected override void OnPaint(PaintEventArgs e){var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;g.TextRenderingHint=TextRenderingHint.ClearTypeGridFit;
-  theme.Text(g,"Peripheral Battery",theme.Title,ModernMenuRenderer.Ink,new RectangleF(theme.P(10),theme.P(1),Width-theme.P(20),theme.P(27)));
+  theme.Text(g,"Peripheral Battery",theme.Title,ModernMenuRenderer.Ink,new RectangleF(theme.P(10),theme.P(1),Width-theme.P(50),theme.P(27)));
+  var close=CloseBounds;if(closeHovered)using(var path=ModernMenuRenderer.Round(close,theme.P(6)))using(var brush=new SolidBrush(ModernMenuRenderer.Hover))g.FillPath(brush,path);
+  using(var pen=new Pen(closeHovered?ModernMenuRenderer.Ink:ModernMenuRenderer.Muted,1.4f*theme.Scale)){int x=close.Left+close.Width/2,y=close.Top+close.Height/2,d=theme.P(4);g.DrawLine(pen,x-d,y-d,x+d,y+d);g.DrawLine(pen,x+d,y-d,x-d,y+d);}
   theme.Text(g,"Мышь и наушники",theme.Small,ModernMenuRenderer.Muted,new RectangleF(theme.P(11),theme.P(29),Width-theme.P(20),theme.P(18)));
   Card(g,Devices.Selected("mouse"),"Мышь","mouse",theme.P(8));Card(g,Devices.Selected("headset"),"Наушники","headset",theme.P(161));
  }

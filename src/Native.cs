@@ -20,6 +20,17 @@ static class Native {
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] internal static extern IntPtr FindWindowEx(IntPtr p,IntPtr a,string c,string t);
  [DllImport("user32.dll")] internal static extern bool GetWindowRect(IntPtr h,out Rect r);
  [DllImport("user32.dll")] internal static extern IntPtr GetForegroundWindow();
+ [DllImport("user32.dll")] internal static extern bool SetForegroundWindow(IntPtr h);
+ [DllImport("user32.dll")] internal static extern bool PostMessage(IntPtr h,uint message,IntPtr w,IntPtr l);
+ [DllImport("user32.dll")] internal static extern IntPtr GetDesktopWindow();
+ [DllImport("user32.dll")] internal static extern IntPtr GetWindow(IntPtr h,uint command);
+ [DllImport("user32.dll",EntryPoint="SetWindowLongPtrW",SetLastError=true)] internal static extern IntPtr SetWindowLongPtr(IntPtr h,int index,IntPtr value);
+ [DllImport("user32.dll",EntryPoint="GetWindowLongPtrW")] internal static extern IntPtr GetWindowLongPtr(IntPtr h,int index);
+ [DllImport("user32.dll",SetLastError=true)] internal static extern IntPtr SetParent(IntPtr h,IntPtr parent);
+ [DllImport("user32.dll")] internal static extern IntPtr GetParent(IntPtr h);
+ [DllImport("user32.dll")] internal static extern bool ScreenToClient(IntPtr h,ref Point point);
+ [DllImport("user32.dll",EntryPoint="UpdateLayeredWindow",SetLastError=true)] internal static extern bool UpdateLayeredWindowInPlace(IntPtr h,IntPtr dest,IntPtr pos,ref Size size,IntPtr source,ref Point origin,uint key,ref Blend blend,uint flags);
+ [DllImport("user32.dll")] internal static extern uint GetWindowThreadProcessId(IntPtr h,out uint process);
  internal delegate void WinEventCallback(IntPtr hook,uint type,IntPtr hwnd,int objectId,int childId,uint threadId,uint time);
  [DllImport("user32.dll")] internal static extern IntPtr SetWinEventHook(uint min,uint max,IntPtr module,WinEventCallback callback,uint process,uint thread,uint flags);
  [DllImport("user32.dll")] internal static extern bool UnhookWinEvent(IntPtr hook);

@@ -41,11 +41,12 @@ sealed class BatteryBar:Form {
  void LayoutLog(string value){if(value==layout)return;layout=value;try{File.WriteAllText(Path.Combine(Program.DataRoot,"layout.txt"),value);}catch{}}
  Font textFont; Reading mouse,headset; int ticks=0,busy=0,backendBusy=0,offset=0; string stamp="";
  Native.WinEventCallback shellCallback;IntPtr foregroundHook,reorderHook;int shellUpdateQueued;
+ int menuDismissedAt;bool menuDismissedOnIndicator,previewAttached;
  const string RunKey="Software\\Microsoft\\Windows\\CurrentVersion\\Run";
  protected override bool ShowWithoutActivation{get{return true;}}
  protected override CreateParams CreateParams{get{var c=base.CreateParams;c.ExStyle|=(Program.Preview?0x08000000:0x08000080)|0x00080000;return c;}}
  internal BatteryBar(){
-  Text="Peripheral Battery";FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=Program.Preview;StartPosition=FormStartPosition.Manual;TopMost=true;DoubleBuffered=true;AutoScaleMode=AutoScaleMode.None;
+  Text="Peripheral Battery";FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=Program.Preview;StartPosition=FormStartPosition.Manual;DoubleBuffered=true;AutoScaleMode=AutoScaleMode.None;
   BackColor=Color.Black;ForeColor=Color.FromArgb(235,237,242);ClientSize=new Size(76,42);
   textFont=new Font("Segoe UI",8f,FontStyle.Regular);Font=textFont;
   try{foreach(string line in File.ReadAllLines(Path.Combine(Program.DataRoot,"settings.txt"))){if(line.StartsWith("offset="))int.TryParse(line.Substring(7),out offset);if(line=="g435=false")Devices.AutoG435=false;if(line.StartsWith("mouse="))Devices.SelectedMouse=line.Substring(6);if(line.StartsWith("headset="))Devices.SelectedHeadset=line.Substring(8);}}catch{}
@@ -63,21 +64,36 @@ sealed class BatteryBar:Form {
   var reset=new ToolStripMenuItem("Вернуть положение"){Tag=new MenuInfo("reset")};reset.Click+=(s,e)=>{offset=0;SaveOptions();PositionBar();};position.DropDownItems.Add(reset);menu.Items.Add(position);
   menu.Items.Add(new ToolStripSeparator());
   var diagnostics=new ToolStripMenuItem("Открыть диагностику"){Tag=new MenuInfo("diagnostics")};diagnostics.Click+=(s,e)=>{Program.SaveStatus();ProcessStartInfo start=new ProcessStartInfo("notepad.exe","\""+Path.Combine(Program.DataRoot,"status.txt")+"\"");start.UseShellExecute=true;System.Diagnostics.Process.Start(start);};menu.Items.Add(diagnostics);
-  var exit=new ToolStripMenuItem("Завершить работу"){Tag=new MenuInfo("exit","",false,true)};exit.Click+=(s,e)=>Close();menu.Items.Add(exit);ContextMenuStrip=menu;
+  var exit=new ToolStripMenuItem("Завершить работу"){Tag=new MenuInfo("exit","",false,true)};exit.Click+=(s,e)=>Close();menu.Items.Add(exit);
   menu.Opening+=(s,e)=>{FillDevices(chooseMouse,"mouse");FillDevices(chooseHeadset,"headset");((MenuInfo)chooseMouse.Tag).Subtitle=Devices.Selected("mouse").Name;((MenuInfo)chooseHeadset.Tag).Subtitle=Devices.Selected("headset").Name;using(var key=Registry.CurrentUser.OpenSubKey(RunKey))startup.Checked=key!=null&&key.GetValue("PeripheralBattery")!=null;try{menuTheme.Scale=Math.Max(1,Native.GetDpiForWindow(Handle)/96f);}catch{}menuTheme.Configure(menu,true);};
-  menu.Opened+=(s,e)=>RoundMenu(menu);
+  menu.Opened+=(s,e)=>{tooltip.Hide(this);tooltip.Active=false;RoundMenu(menu);};
+  menu.Closed+=(s,e)=>{menuDismissedAt=Environment.TickCount;menuDismissedOnIndicator=e.CloseReason==ToolStripDropDownCloseReason.AppClicked&&RectangleToScreen(ClientRectangle).Contains(Cursor.Position);tooltip.Active=true;Native.PostMessage(menu.Handle,0,IntPtr.Zero,IntPtr.Zero);if(!Program.Stopping)PositionBar();};
   tooltip.InitialDelay=400;tooltip.AutoPopDelay=15000;
-  MouseUp+=(s,e)=>{if(e.Button==MouseButtons.Left){if(menu.Visible)menu.Close();else menu.Show(this,new Point(Width/2,0),ToolStripDropDownDirection.AboveLeft);}};
+  MouseUp+=(s,e)=>{if(e.Button==MouseButtons.Left||e.Button==MouseButtons.Right)ToggleMenu();};
   timer.Interval=2000;timer.Tick+=(s,e)=>{PositionBar();UpdateReadings();bool discover=++ticks>=30;if(discover){ticks=0;ScanUniversal();}Scan(false,discover);};
   Shown+=(s,e)=>{InstallShellHooks();PositionBar();Scan(false);ScanUniversal();timer.Start();};
-  FormClosing+=(s,e)=>{Program.Stopping=true;timer.Stop();Devices.StopBackends();};
+  FormClosing+=(s,e)=>{Program.Stopping=true;menu.Close();timer.Stop();Devices.StopBackends();};
+ }
+ void ToggleMenu(){
+  if(menu.Visible){menu.Close();return;}
+  // AutoClose processes the indicator's mouse-down before our mouse-up. Do not
+  // reopen the menu that the same physical click has just dismissed.
+  if(menuDismissedOnIndicator&&unchecked(Environment.TickCount-menuDismissedAt)<300)return;
+  menuDismissedOnIndicator=false;
+  // The embedded child cannot be foreground; activate its top-level dropdown
+  // explicitly on the user's click so outside clicks and Escape can dismiss it.
+  if(Program.Preview&&!previewAttached){previewAttached=true;PositionBar();}
+  if(Native.GetParent(Handle)!=Native.FindWindow("Shell_TrayWnd",null))Native.SetForegroundWindow(Handle);
+  menu.Show(this,new Point(Width/2,0),ToolStripDropDownDirection.AboveLeft);
+  Native.SetForegroundWindow(menu.Handle);
+  menu.Focus();
  }
  void InstallShellHooks(){
   shellCallback=(hook,type,hwnd,objectId,childId,thread,time)=>{
    if(Program.Stopping||IsDisposed||!IsHandleCreated)return;
-   if(type==0x8004&&hwnd!=Native.FindWindow("Shell_TrayWnd",null))return;
+   if(type==0x8004&&hwnd!=IntPtr.Zero&&hwnd!=Native.GetDesktopWindow()&&hwnd!=Native.FindWindow("Shell_TrayWnd",null))return;
    if(Interlocked.Exchange(ref shellUpdateQueued,1)!=0)return;
-   try{BeginInvoke((Action)(()=>{Interlocked.Exchange(ref shellUpdateQueued,0);if(!IsDisposed&&!Program.Stopping)PositionBar();}));}catch(InvalidOperationException){Interlocked.Exchange(ref shellUpdateQueued,0);}
+   try{BeginInvoke((Action)(()=>{Interlocked.Exchange(ref shellUpdateQueued,0);if(!IsDisposed&&!Program.Stopping){uint process;Native.GetWindowThreadProcessId(Native.GetForegroundWindow(),out process);if(menu.Visible&&process!=(uint)Process.GetCurrentProcess().Id)menu.Close(ToolStripDropDownCloseReason.AppFocusChange);PositionBar();}}));}catch(InvalidOperationException){Interlocked.Exchange(ref shellUpdateQueued,0);}
   };
   // Out-of-context shell notifications; skip our own menus and layered window.
   foregroundHook=Native.SetWinEventHook(3,3,IntPtr.Zero,shellCallback,0,0,2);
@@ -95,7 +111,7 @@ sealed class BatteryBar:Form {
  void UpdateReadings(){mouse=Devices.Selected("mouse");headset=Devices.Selected("headset");
   string next=mouse.Key+":"+mouse.Level+":"+mouse.Charging+":"+headset.Key+":"+headset.Level+":"+mouse.Detail+":"+headset.Detail+Devices.AllSummary();
   if(next==stamp)return;stamp=next;
-  tooltip.SetToolTip(this,Describe(mouse)+"\r\n\r\n"+Describe(headset)+"\r\n\r\n"+Devices.AllSummary()+"\r\n\r\nПКМ — выбор устройств · «—» — свежих данных нет · ≈ — оценка");RenderOverlay();if(menu.Visible)menu.Invalidate(true);
+  tooltip.SetToolTip(this,Describe(mouse)+"\r\n\r\n"+Describe(headset)+"\r\n\r\n"+Devices.AllSummary()+"\r\n\r\nНажатие — открыть/закрыть панель · «—» — свежих данных нет · ≈ — оценка");RenderOverlay();if(menu.Visible)menu.Invalidate(true);
  }
  string Describe(Reading r){return r.Name+": "+(r.Level<0?"нет данных":r.Level+"%")+"\r\n"+r.Detail+(r.Time==DateTime.MinValue?"":"\r\nОбновлено: "+r.Time.ToLocalTime().ToString("HH:mm"));}
  void PositionBar(){
@@ -111,15 +127,32 @@ sealed class BatteryBar:Form {
   int x=tray.L-w-(int)(8*scale)-offset;int y=task.T+(task.B-task.T-h)/2;
   // Hide if no usable horizontal taskbar area is available.
   if(task.B-task.T>150||x<screen.Bounds.Left){if(Visible)Hide();return;}
-  bool changed=Bounds!=new Rectangle(x,y,w,h)||!Visible;
+  bool changed=!Visible;
   if(!Visible)Show();
-  if(changed){Native.SetWindowPos(Handle,new IntPtr(-1),x,y,w,h,0x10|0x40);RenderOverlay();}
-  else if(!menu.Visible){
-   // Explorer raises the taskbar on activation even when our coordinates and
-   // WS_EX_TOPMOST have not changed. Repair Z-order without moving or focusing.
-   Native.SetWindowPos(Handle,new IntPtr(-1),0,0,0,0,0x1|0x2|0x10);
+  bool embedded=!Program.Preview||previewAttached;
+  if(embedded&&Native.GetParent(Handle)!=taskbar){
+   // A child shares the taskbar's system Z-order band. Raising an unrelated
+   // topmost popup cannot cross Windows 11's shell bands on taskbar activation.
+   long style=Native.GetWindowLongPtr(Handle,-16).ToInt64();
+   Native.SetWindowLongPtr(Handle,-16,new IntPtr((style|0x40000000L)&~0x80000000L));
+   Native.SetParent(Handle,taskbar);
+   long extended=Native.GetWindowLongPtr(Handle,-20).ToInt64()&~0x00040008L;
+   Native.SetWindowLongPtr(Handle,-20,new IntPtr(extended&~0x00080000L));
+   Native.SetWindowLongPtr(Handle,-20,new IntPtr(extended|0x00080000L));changed=true;
+  }
+  var location=new Native.Point(x,y);if(embedded)Native.ScreenToClient(taskbar,ref location);
+  Native.Rect actual;changed=changed||!Native.GetWindowRect(Handle,out actual)||actual.L!=x||actual.T!=y||actual.R-actual.L!=w||actual.B-actual.T!=h;
+  if(changed){Native.SetWindowPos(Handle,embedded?IntPtr.Zero:new IntPtr(-1),location.X,location.Y,w,h,0x10|0x40);RenderOverlay();}
+  else if(embedded?Native.GetWindow(taskbar,5)!=Handle:!AboveTaskbar(taskbar)){
+   Native.SetWindowPos(Handle,embedded?IntPtr.Zero:new IntPtr(-1),0,0,0,0,0x1|0x2|0x10);
   }
   LayoutLog("Visible "+x+","+y+","+w+","+h+" tray="+tray.L+","+tray.T+","+tray.R+","+tray.B);
+ }
+ bool AboveTaskbar(IntPtr taskbar){
+  // Top-level reorder events belong to the desktop container, not necessarily
+  // Shell_TrayWnd. Only repair an actual inversion, including while menu is open.
+  for(var window=Native.GetWindow(Handle,3);window!=IntPtr.Zero;window=Native.GetWindow(window,3))if(window==taskbar)return false;
+  return true;
  }
  float GetScale(){using(var g=CreateGraphics())return g.DpiX/96f;}
  protected override void OnPaint(PaintEventArgs e){}
@@ -135,8 +168,8 @@ sealed class BatteryBar:Form {
     DrawDevice(g,mouse??new Reading("Мышь",""),1,false);DrawDevice(g,headset??new Reading("Наушники",""),41,true);
    }
    var screenDC=Native.GetDC(IntPtr.Zero);var memoryDC=Native.CreateCompatibleDC(screenDC);var hb=bitmap.GetHbitmap(Color.FromArgb(0));var old=Native.SelectObject(memoryDC,hb);
-   try{var position=new Native.Point(Left,Top);var size=new Native.Size(Width,Height);var origin=new Native.Point(0,0);var blend=new Native.Blend{Op=0,Flags=0,Alpha=255,Format=1};
-    if(!Native.UpdateLayeredWindow(Handle,screenDC,ref position,ref size,memoryDC,ref origin,0,ref blend,2))LayoutLog("Layer error "+System.Runtime.InteropServices.Marshal.GetLastWin32Error());
+   try{var size=new Native.Size(Width,Height);var origin=new Native.Point(0,0);var blend=new Native.Blend{Op=0,Flags=0,Alpha=255,Format=1};
+    if(!Native.UpdateLayeredWindowInPlace(Handle,screenDC,IntPtr.Zero,ref size,memoryDC,ref origin,0,ref blend,2))LayoutLog("Layer error "+System.Runtime.InteropServices.Marshal.GetLastWin32Error());
    }finally{Native.SelectObject(memoryDC,old);Native.DeleteObject(hb);Native.DeleteDC(memoryDC);Native.ReleaseDC(IntPtr.Zero,screenDC);}
   }
  }
