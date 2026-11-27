@@ -5,6 +5,12 @@ using System.Drawing.Text;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
+// Explicit activation lets the menu dismiss normally. Keep its native window a
+// tool window from creation so Explorer never adds a taskbar / Alt+Tab entry.
+sealed class BatteryMenu:ContextMenuStrip {
+ protected override CreateParams CreateParams{get{var parameters=base.CreateParams;parameters.ExStyle=(parameters.ExStyle|0x80)&~0x40000;return parameters;}}
+}
+
 sealed class MenuInfo {
  internal string Icon,Subtitle,Value;
  internal bool Toggle,Danger;

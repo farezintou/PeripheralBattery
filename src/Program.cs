@@ -35,7 +35,7 @@ static class Program {
 }
 sealed class BatteryBar:Form {
  readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer();
- readonly ToolTip tooltip=new ToolTip(); readonly ContextMenuStrip menu=new ContextMenuStrip();
+ readonly ToolTip tooltip=new ToolTip(); readonly ContextMenuStrip menu=new BatteryMenu();
  readonly ModernMenuRenderer menuTheme=new ModernMenuRenderer();
  string layout="";
  void LayoutLog(string value){if(value==layout)return;layout=value;try{File.WriteAllText(Path.Combine(Program.DataRoot,"layout.txt"),value);}catch{}}

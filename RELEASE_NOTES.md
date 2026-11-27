@@ -1,22 +1,19 @@
-# PeripheralBattery 1.0.6 — taskbar visibility and menu fixes
+# PeripheralBattery 1.0.7 — no extra taskbar button
 
-The indicator now embeds as a transparent layered child of the Windows taskbar.
-It shares the shell's window band instead of relying on a separate topmost popup,
-which could be covered when clicking the taskbar or opening Start in Windows 11.
-The existing two-second refresh remains; there is no new fast polling loop.
+The combined device panel is now created with the native tool-window style and
+without the app-window style. Opening and activating the panel no longer creates
+an extra taskbar button or an Alt+Tab entry. The style is applied when the native
+window is created, so it also survives handle recreation without a visible flash.
 
-The combined device panel now explicitly receives foreground activation on a user
-click. Outside clicks and focus changes dismiss it; clicking the indicator again
-closes it without immediately reopening it on mouse-up. Both mouse buttons use the
-same handling. A small X in the panel header also closes it. Tooltips stay hidden
-while the panel is open. The menu retains its device cards, settings and diagnostics.
+The menu still receives foreground activation on a user click and retains its
+close button, outside-click dismissal, device cards and settings. Taskbar embedding,
+independent startup and battery polling are unchanged. No new timers or processes
+were added.
 
-Validation on Windows 11: clicking empty taskbar space closes the panel while the
-indicator stays visible; repeated indicator clicks open and close the panel; the
-indicator remains visible with Start open. Python/C# checks and release build pass.
-Device reading, silence gating and independent startup are retained.
+Validation: live opening and closing on Windows 11, inspection of the activated
+menu's native styles (tool window enabled, app window disabled), existing Python/C#
+checks and release build.
 
 Extract the entire Windows x64 ZIP and run PeripheralBattery.exe. Close the previous
-version before replacing its files. Windows destroys taskbar child windows when
-Explorer is restarted; relaunch the indicator afterwards if needed. This remains
-a public preview; device compatibility is documented in SUPPORT.md.
+version before replacing its files. This remains a public preview; device compatibility
+and the Explorer-restart limitation are documented in README.md and SUPPORT.md.

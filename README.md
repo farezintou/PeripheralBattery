@@ -6,7 +6,7 @@ and no telemetry. The indicator is 76 × 42 pixels at 100% display scaling.
 
 ## Download and run / Скачать и запустить
 
-Download **PeripheralBattery-1.0.6-windows-x64.zip** from this repository's Releases,
+Download **PeripheralBattery-1.0.7-windows-x64.zip** from this repository's Releases,
 extract the **entire archive** to a permanent folder, then run `PeripheralBattery.exe`.
 Do not run it from inside the ZIP or copy only the EXE. Python and HeadsetControl are included;
 friends do not need to install Python, vendor software, or an extra runtime.
@@ -32,6 +32,7 @@ grouped settings and switches. Device selection and taskbar positioning use matc
 submenus. Click outside, press Escape, click the header's X or click the indicator again
 to dismiss it. There is no separate headset
 window or custom animation loop. Battery hardware polling stays unchanged.
+Opening the panel does not create a taskbar button or an Alt+Tab entry.
 Unknown/stale charge remains unknown, rather than showing a demonstration value.
 
 The indicator is a layered child of the Windows taskbar, so it follows the shell's
